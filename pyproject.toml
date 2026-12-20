@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rungrelay"
+version = "0.1.0"
+description = "Ordered AI quota failover with automatic recovery"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+readme = "README.md"
+authors = [{name = "Teon Lee"}]
+
+[project.scripts]
+rungrelay = "rungrelay.__main__:main"
+
+[tool.setuptools]
+packages = ["rungrelay"]
+
+[tool.setuptools.package-data]
+rungrelay = ["config.example.json"]

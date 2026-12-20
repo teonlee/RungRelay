@@ -1,0 +1,10 @@
+{
+  "rungs": [
+    {"name":"claude-primary", "type":"claude-cli", "dir":"~/.claude-accounts/primary"},
+    {"name":"claude-secondary", "type":"claude-cli", "dir":"~/.claude-accounts/secondary"},
+    {"name":"codex-primary", "type":"codex-cli", "dir":"~/.codex-accounts/primary"},
+    {"name":"codex-secondary", "type":"codex-cli", "dir":"~/.codex-accounts/secondary"},
+    {"name":"api-fallback", "type":"openai-compat", "base_url":"https://api.example.com/v1", "model":"your-model", "api_key_env":"RUNGRELAY_API_KEY"},
+    {"name":"local-ollama", "type":"ollama", "base_url":"http://127.0.0.1:11434", "model":"llama3.2"}
+  ]
+}
