@@ -9,7 +9,7 @@
 ![RungRelay console, demo mode](docs/ui-preview.png)
 
 ```sh
-pipx install git+https://github.com/teonlee/RungRelay.git@v0.2.0
+pipx install git+https://github.com/teonlee/RungRelay.git@v0.2.1
 rungrelay ui --demo        # 10-second try: fake rungs, nothing real is touched
 ```
 
@@ -109,9 +109,9 @@ The comparison describes typical workflows. Individual tools may offer other mod
 Requires Python 3.10+ and Git. The core is pure standard library and runs on macOS, Windows and Linux. The menu bar companion is macOS-only and also needs `swiftc` (Xcode Command Line Tools).
 
 ```sh
-pipx install git+https://github.com/teonlee/RungRelay.git@v0.2.0
+pipx install git+https://github.com/teonlee/RungRelay.git@v0.2.1
 # or, inside a virtual environment
-pip install git+https://github.com/teonlee/RungRelay.git@v0.2.0
+pip install git+https://github.com/teonlee/RungRelay.git@v0.2.1
 ```
 
 ```sh
