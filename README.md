@@ -178,6 +178,10 @@ Limit detection is heuristic for English messages. It supports HTTP 429, Retry-A
 - **v0.2.1**: live Claude 5h / 7d usage, shared usage cache with 429 backoff, Refresh usage.
 - **Next**: `rungrelay serve`, a local OpenAI-compatible gateway, and more local usage sources.
 
+## Companion tool
+
+Want to track AI subscription quotas across providers in the macOS menu bar without routing requests? Try [QuotaBar](https://github.com/teonlee/QuotaBar).
+
 ## Development and license
 
 Run `python3 -m unittest` from the repository root. Provider and HTTP tests use fakes and ephemeral ports; Claude usage tests use fake credentials and mocked HTTP, with no Keychain or network access.
