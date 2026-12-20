@@ -18,6 +18,17 @@ RungRelay tries your configured providers in order for each prompt. A quota erro
     Local Ollama  -------------+
 ```
 
+## Why RungRelay?
+
+Run one prompt at a time and use the subscriptions you already pay for first. The comparison describes typical workflows. Individual tools may also offer other modes.
+
+| Feature | RungRelay v0.1 | Proxy gateways (9router, CLIProxyAPI) | GUI config switchers (cc-switch) |
+| --- | --- | --- | --- |
+| Startup | Lightweight Python CLI, standard library only. No proxy daemon required. Optional `serve` and `ui` are planned for v0.5 and v1.0 respectively. | Clients send requests through a running gateway. | Choose a profile in a desktop app. |
+| Account isolation | Each call sets `CLAUDE_CONFIG_DIR` or `CODEX_HOME` to a separate account directory, leaving your global CLI login alone. | The gateway manages provider credentials. | Switching profiles typically updates the active client configuration. |
+| Cost priority | Strictly follows the configured order. The starter ladder tries monthly Claude accounts → monthly Codex accounts → metered API (e.g. DeepSeek) → local Ollama. | Routing rules determine provider priority. | The selected profile usually determines which provider runs. |
+| Quota reset | Parses supported reset times from rate-limit errors and skips exhausted rungs during cooldown. The first prompt after rung #1 resets tries it again automatically. | Retry and cooldown policies vary by gateway. | In manual mode, you switch back when quota returns. |
+
 ## Install and try it
 
 Use Python 3.10+ and Git. The runtime uses only the standard library.
@@ -84,6 +95,17 @@ English limit detection is heuristic. HTTP 429, Retry-After, Unix timestamps, IS
 ## 中文简介
 
 RungRelay 按配置顺序使用 Claude 和 Codex 订阅，额度用完后切换到按量付费的 API，最后使用本地 Ollama。额度恢复后，下次请求会自动优先使用靠前的账户。运行 `rungrelay init` 生成配置，再用 `rungrelay doctor` 检查环境。请只配置可信的服务，注意费用和各平台的使用条款。
+
+### 为什么选择 RungRelay？
+
+每次只需运行一条命令，就能优先用足已付费的订阅额度。下表比较常见用法，各工具也可能支持其他模式。
+
+| 特性 | RungRelay v0.1 | 代理网关（如 9router、CLIProxyAPI） | 图形化配置切换工具（如 cc-switch） |
+| --- | --- | --- | --- |
+| 启动方式 | 轻量级 Python 命令行工具，仅依赖标准库，无需常驻代理。可选的 `serve` 和 `ui` 分别计划在 v0.5 和 v1.0 推出。 | 客户端通过运行中的网关发送请求。 | 在桌面应用中选择配置。 |
+| 账户隔离 | 每次调用都通过 `CLAUDE_CONFIG_DIR` 或 `CODEX_HOME` 指定独立的账户目录，保留全局 CLI 登录状态。 | 由网关管理各服务的凭据。 | 切换时通常会更新客户端当前使用的配置。 |
+| 费用优先级 | 严格按配置顺序尝试。初始配置依次使用 Claude 月订阅账户 → Codex 月订阅账户 → 按量付费 API（如 DeepSeek）→ 本地 Ollama。 | 路由规则决定服务优先级。 | 通常由当前选中的配置决定使用哪项服务。 |
+| 额度恢复 | 从限流错误中解析支持的重置时间，冷却期间跳过额度耗尽的账户。首选账户额度重置后，下次请求自动优先重试该账户。 | 重试和冷却策略因网关而异。 | 手动模式下，额度恢复后需自行切回。 |
 
 ## Development and license
 
