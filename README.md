@@ -61,18 +61,30 @@ Switch modes with the top 3-segment control in the console, from the menu bar dr
 
 控制台功能：可拖拽排序的账户阶梯；一键打开官方 CLI 登录，每个账户使用独立的 `CLAUDE_CONFIG_DIR` / `CODEX_HOME`，不影响默认账户，也不保存密码；显示账户邮箱；5h/7d 双进度条和重置倒计时只使用真实数据，无法获取时如实显示"用量不可用"；可自定义品牌色和角标；提供测试运行和故障切换日志。`--demo` 模式只使用虚构账户和占位邮箱，不会读写真实配置，也不会运行真实 CLI。
 
-## Why RungRelay?
+## Why RungRelay? / 为什么选择 RungRelay？
 
-| Feature | RungRelay v0.2 | Proxy gateways (9router, CLIProxyAPI) | GUI config switchers (cc-switch) |
-| --- | --- | --- | --- |
-| Runtime | Python standard library only. The CLI needs no daemon. The console and menu bar are optional and bind to `127.0.0.1` only. | Clients send requests through a running gateway. | Choose a profile in a desktop app. |
-| Account isolation | Each call sets `CLAUDE_CONFIG_DIR` or `CODEX_HOME` to a separate directory. Sign In uses the same isolation. | The gateway manages provider credentials. | Switching usually rewrites the active client config. |
-| Routing | Priority 1→N with auto-return, Round-Robin or Balanced (most quota left). | Routing rules vary by gateway. | The selected profile decides. |
-| Quota reset | Parses reset times from limit errors and real Codex usage logs, skips exhausted rungs, and returns to #1 automatically. | Retry and cooldown policies vary. | You switch back manually. |
-| At-a-glance status | A brand-colour menu bar with remaining % and red-dot countdowns, plus a web console. | Usually a dashboard or logs. | Tray profile menu. |
-| Credentials | Never reads, copies or stores tokens. API keys come only from env vars; any `api_key` field is rejected. | Stored by the gateway. | Stored in switcher config. |
+| Feature | RungRelay v0.2 | Proxy gateways (9router, CLIProxyAPI) | GUI config switchers (cc-switch) | Desktop multi-agent apps ([Orca](https://github.com/stablyai/orca)) |
+| --- | --- | --- | --- | --- |
+| Runtime | Python standard library only. The CLI needs no daemon. The console and menu bar are optional and bind to `127.0.0.1` only. | Clients send requests through a running gateway. | Choose a profile in a desktop app. | A full desktop app (plus mobile and remote runtimes) for orchestrating many coding agents in parallel, such as Claude Code and Codex. RungRelay stays a lightweight, zero-dependency CLI with an optional local console and minimal menu bar, focused only on cross-provider quota relay. |
+| Account isolation | Each call sets `CLAUDE_CONFIG_DIR` or `CODEX_HOME` to a separate directory. Sign In uses the same isolation. | The gateway manages provider credentials. | Switching usually rewrites the active client config. | View usage and switch accounts inside the app. |
+| Routing | Priority 1→N with auto-return, Round-Robin or Balanced (most quota left). | Routing rules vary by gateway. | The selected profile decides. | Built to orchestrate parallel agents and worktrees, not to relay prompts across quota-limited subscriptions. |
+| Quota reset | Parses reset times from limit errors and real Codex usage logs, skips exhausted rungs, and returns to #1 automatically. | Retry and cooldown policies vary. | You switch back manually. | Shows how much of your agent limits you have used and when they reset. |
+| At-a-glance status | A brand-colour menu bar with remaining % and red-dot countdowns, plus a web console. | Usually a dashboard or logs. | Tray profile menu. | Desktop app interface. |
+| Credentials | Never reads, copies or stores tokens. API keys come only from env vars; any `api_key` field is rejected. | Stored by the gateway. | Stored in switcher config. | Accounts are managed inside the app. |
 
 The comparison describes typical workflows. Individual tools may offer other modes.
+
+### 为什么选择 RungRelay？
+
+| 对比项 | RungRelay v0.2 | 代理网关（9router、CLIProxyAPI） | 图形化配置切换器（cc-switch） | 桌面多代理编排应用（[Orca](https://github.com/stablyai/orca)） |
+| --- | --- | --- | --- | --- |
+| 定位 | 零依赖的轻量命令行工具，外加可选的本地网页控制台和极简菜单栏，只专注跨服务商的额度接力。 | 客户端请求经过一个常驻运行的网关转发。 | 在桌面应用里选择要切换的配置。 | 功能完整的桌面应用（另有手机端和远程运行端），用来同时管理和编排大量并行的编程代理，例如 Claude Code、Codex。 |
+| 运行方式 | 只用 Python 标准库，命令行不需要常驻进程；控制台和菜单栏可选，且只绑定 `127.0.0.1`。 | 需要网关一直运行。 | 桌面应用。 | 安装完整的桌面应用。 |
+| 账户隔离 | 每次调用把 `CLAUDE_CONFIG_DIR` 或 `CODEX_HOME` 指向独立目录，登录也用同样的隔离。 | 由网关管理各服务商的凭据。 | 切换时通常会改写当前客户端配置。 | 在应用内查看用量并切换账户。 |
+| 路由 | 优先级 1→N 并自动回切、轮询或均衡（剩余额度最多者优先）。 | 路由规则因网关而异。 | 由所选配置决定。 | 面向并行代理的编排和工作树，不是额度接力工具。 |
+| 额度重置 | 从限额错误和真实的 Codex 用量日志解析重置时间，跳过已耗尽的账户，到点自动切回 #1。 | 重试和冷却策略各不相同。 | 需要手动切回。 | 可查看代理限额用量和重置时间。 |
+| 一览状态 | 品牌色菜单栏显示剩余百分比和红点倒计时，另有网页控制台。 | 通常是仪表盘或日志。 | 托盘配置菜单。 | 桌面应用界面。 |
+| 凭据 | 从不读取、复制或保存令牌；API 密钥只从环境变量读取，配置里出现 `api_key` 字段会被拒绝。 | 由网关保存。 | 保存在切换器配置里。 | 在应用内管理账户。 |
 
 ## Install
 
