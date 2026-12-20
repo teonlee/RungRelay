@@ -1,13 +1,15 @@
 """Display-only account metadata for isolated CLI profiles.
 
 Privacy contract: this module never reads, copies or stores tokens or
-credentials. Claude's ``.claude.json`` holds profile metadata (tokens live in
+credentials. (Live Claude usage lives in ``claude_usage``, which reads the
+rung's OAuth access token read-only, in memory, and sends it only to
+Anthropic's usage endpoint.) Claude's ``.claude.json`` holds profile metadata (tokens live in
 the OS keychain or a separate credentials file), so only
 ``oauthAccount.emailAddress`` is extracted. For Codex, ``auth.json`` *does*
 contain tokens, so it is only checked for existence and never opened; the
 email shown for a Codex rung comes from the user-editable ``label``.
 Real 5h / 7d usage is read from Codex session logs (``rate_limits`` events),
-which contain no credentials.
+which contain no credentials, and for Claude from Anthropic's usage endpoint.
 """
 import json
 import os
@@ -18,6 +20,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+from . import claude_usage
 
 _usage_cache = {}
 
@@ -95,10 +99,20 @@ def _window(item, now):
     return {"used": float(max(0, min(100, item["used_percent"]))), "resets_at": reset}
 
 
-def usage(r, now=None):
-    """Real quota usage when the CLI records it locally, else None."""
+def live_usage(r, now=None, live=True, ttl=claude_usage.DEFAULT_TTL, force=False):
+    """Full live-usage result for a claude-cli rung (usage, source, note, ...)."""
+    if r["type"] != "claude-cli" or not r.get("dir"):
+        return None
+    return claude_usage.get(r["dir"], now, force=force, enabled=live, ttl=ttl)
+
+
+def usage(r, now=None, live=True, ttl=claude_usage.DEFAULT_TTL, force=False):
+    """Real quota usage (Codex session log or Claude usage endpoint), else None."""
     now = now or time.time()
     d = _dir(r)
+    if r["type"] == "claude-cli":
+        result = live_usage(r, now, live, ttl, force)
+        return result["usage"] if result else None
     if r["type"] != "codex-cli" or not d:
         return None
     f = _latest_rollout(d)

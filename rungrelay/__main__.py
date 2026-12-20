@@ -9,9 +9,9 @@ import time
 from . import __version__
 from .providers import checks, answer
 from .relay import attempt, plan
-from .store import (MODES, Events, default_config_path, load, load_config, load_state,
+from .store import (MODES, Events, calls_since, default_config_path, load, load_config, load_state,
                     location, save, save_config, state_path, validate)  # noqa: F401 (v0.1 API)
-from . import accounts
+from . import accounts, claude_usage
 
 
 def execute(args):
@@ -61,7 +61,19 @@ def execute(args):
 
     mode = getattr(args, "mode", None) or config.get("mode", "priority")
     now = time.time()
-    rows, route = plan(rungs, state, mode, now, checks, accounts.usage)
+    live, ttl = claude_usage.settings(config)
+    notes = {}
+
+    def usage_fn(r):
+        if r["type"] == "claude-cli" and r.get("enabled", True):
+            result = accounts.live_usage(r, now, live, ttl)
+            if result:
+                notes[r["name"]] = result
+                return result["usage"]
+            return None
+        return accounts.usage(r, now) if r.get("enabled", True) else None
+
+    rows, route = plan(rungs, state, mode, now, checks, usage_fn)
     active = route[0]["name"] if route else None
     running = args.command == "run"
     if running and not args.dry_run:
@@ -90,16 +102,46 @@ def execute(args):
     for row in rows:
         item = dict(name=row["rung"]["name"], type=row["rung"]["type"], status=row["status"])
         if row["status"] == "cooldown":
-            item["limited_until"] = datetime.fromtimestamp(
-                row["limited_until"]).astimezone().isoformat()
+            item["limited_until"] = iso(row["limited_until"])
+        windows = {}
+        for label in ("5h", "7d"):
+            w = (row["usage"] or {}).get(label)
+            if isinstance(w, dict) and isinstance(w.get("used"), (int, float)):
+                windows[label] = dict(remaining=round(max(0.0, 100.0 - w["used"]), 1),
+                                      used=round(w["used"], 1), resets_at=iso(w.get("resets_at")))
+        info = notes.get(row["rung"]["name"])
+        item["usage"] = windows or None
+        item["usage_source"] = ("anthropic" if row["rung"]["type"] == "claude-cli"
+                                else "codex session log") if windows else None
+        if info and info["note"]:
+            item["usage_note"] = info["note"]
+        if info and info["retry_at"]:
+            item["usage_retry_at"] = iso(info["retry_at"])
+        item["calls_5h"] = calls_since(state.get(row["rung"]["name"], {}), now - 5 * 3600)
         out.append(item)
     if args.json:
         print(json.dumps(dict(active=active, mode=mode, rungs=out)))
     else:
         for item in out:
-            print(*item.values())
+            line = [item["name"], item["type"], item["status"]]
+            if item.get("limited_until"):
+                line.append("until " + item["limited_until"])
+            for label, w in (item["usage"] or {}).items():
+                line.append(f"{label} {w['remaining']:g}% left"
+                            + (f" (resets {w['resets_at']})" if w["resets_at"] else ""))
+            if not item["usage"] and item["type"] in ("claude-cli", "codex-cli"):
+                line.append(f"usage unavailable, {item['calls_5h']} local calls in 5h")
+            if item.get("usage_note"):
+                line.append("- " + item["usage_note"])
+            print(*line)
         print("Active:", active or "none", f"({mode})")
     return 0
+
+
+def iso(ts):
+    if not isinstance(ts, (int, float)) or not ts:
+        return None
+    return datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")
 
 
 def main(argv=None):

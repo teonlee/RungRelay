@@ -160,6 +160,8 @@ h3{font-size:15px;line-height:1.3;font-weight:600;letter-spacing:-.012em;margin:
 .fill.empty{background:var(--red)}
 .na{grid-column:1/span 2;font-size:12px;color:var(--ink-3);display:flex;gap:10px;align-items:center;min-height:28px}
 .na .mono{color:var(--ink-2)}
+.na.note{min-height:0;font-size:11.5px;margin-top:-12px}
+.head .tools{display:flex;gap:6px}
 .cooltxt{color:var(--red);font-weight:550;white-space:nowrap}
 
 /* right column */
@@ -275,7 +277,10 @@ textarea:focus,.field input:focus,.field select:focus{border-color:var(--focus);
         <h2>Relay Ladder</h2>
         <p class="sub" id="modeText"></p>
       </div>
-      <button class="btn sm ghost" id="clearAll">Clear all cooldowns</button>
+      <div class="tools">
+        <button class="btn sm ghost" id="refreshUsage" title="Fetch live 5h / 7d usage now. Provider rate limits are still respected.">Refresh usage</button>
+        <button class="btn sm ghost" id="clearAll">Clear all cooldowns</button>
+      </div>
     </div>
     <div class="menubar" aria-label="Menu bar preview">
       <span class="lbl">Menu bar</span>
@@ -427,7 +432,8 @@ function renderRoute(){
 function meter(label, w, color){
   if (!w) return `<div class="meter"><div class="top-l"><span class="wnd">${label}</span><span>no data</span></div><div class="track"></div></div>`;
   const left = Math.max(0, 100 - w.used), reset = w.resets_at ? countdown(w.resets_at - now()) : "";
-  return `<div class="meter"><div class="top-l"><span class="wnd">${label}</span><span><b>${Math.round(left)}%</b> left${reset?` · ${reset}`:""}</span></div>
+  const when = w.resets_at ? ` title="${label} window resets ${esc(new Date(w.resets_at*1000).toLocaleString())}"` : "";
+  return `<div class="meter"${when}><div class="top-l"><span class="wnd">${label}</span><span><b>${Math.round(left)}%</b> left${reset?` · ${reset}`:""}</span></div>
     <div class="track${left<=0?" out":""}"><div class="fill" data-w="${left}"></div></div></div>`;
 }
 function card(r, i, n){
@@ -449,10 +455,13 @@ function card(r, i, n){
   let usage;
   const coolLine = cool ? `<span class="cooltxt">● Resets in <span class="mono" data-until="${r.limited_until}">${longLeft(r.limited_until - now())}</span></span>` : "";
   const u = r.usage || {};
-  if (u["5h"] || u["7d"]) usage = meter("5h", u["5h"], r.color) + meter("7d", u["7d"], r.color);
+  const retry = r.usage_retry_at && r.usage_retry_at > now() ? ` · retry in <span class="mono">${countdown(r.usage_retry_at - now())}</span>` : "";
+  const note = r.usage_note ? `<span>${esc(r.usage_note)}${retry}</span><span>·</span>` : "";
+  if (u["5h"] || u["7d"]) usage = meter("5h", u["5h"], r.color) + meter("7d", u["7d"], r.color)
+    + (r.usage_note ? `<div class="na note"><span>${esc(r.usage_note)}${retry}</span></div>` : "");
   else if (typeof u.credit === "number") usage = `<div class="na"><span>Balance <b class="mono" style="color:var(--ink)">${u.credit.toFixed(2)}</b> credit</span></div>`;
   else if (r.type === "ollama") usage = `<div class="na"><span>Local model · no quota</span><span>·</span><span><span class="mono">${r.calls_5h}</span> calls in 5h</span></div>`;
-  else usage = `<div class="na"><span>Usage unavailable</span><span>·</span><span><span class="mono">${r.calls_5h}</span> local calls in 5h, <span class="mono">${r.calls_7d}</span> in 7d</span></div>`;
+  else usage = `<div class="na"><span>Usage unavailable</span><span>·</span>${note}<span><span class="mono">${r.calls_5h}</span> local calls in 5h, <span class="mono">${r.calls_7d}</span> in 7d</span></div>`;
   const row4 = cool ? `<div class="row4">${coolLine}<button class="btn sm" data-act="clear">Clear cooldown</button></div>` : "";
   return `<div class="card${active?" active":""}${r.status==="disabled"?" off":""}" data-name="${esc(r.name)}" style="--c:${r.color}">
     <div class="grip" aria-hidden="true" title="Drag to reorder"><svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></svg></div>
@@ -579,7 +588,7 @@ function openPop(anchor, name){
     <div class="grid2"><div class="field"><label for="pBadge">Badge</label><input id="pBadge" class="mono" value="${esc(r.badge)}" maxlength="2" placeholder="g"></div>
     <div class="field"><label for="pOn">Enabled</label><select id="pOn"><option value="1">On</option><option value="0"${r.enabled?"":" selected"}>Off</option></select></div></div>
     <div class="field"><label for="pLabel">${r.cli ? "Account email / label" : "Label"}</label><input id="pLabel" value="${esc(r.label)}" placeholder="${r.cli?"alex@gmail.com":"optional"}" maxlength="120"></div>
-    <p class="hint">${r.cli ? "Detected emails come from the rung's own profile metadata. Tokens are never read." : "Shown on the card and in the menu bar dropdown."}</p>
+    <p class="hint">${r.cli ? "Detected emails come from the rung's own profile metadata. Tokens are never stored; Claude's sign-in is read locally only to fetch usage from Anthropic." : "Shown on the card and in the menu bar dropdown."}</p>
     <div class="actions" style="justify-content:space-between;margin-top:0"><button class="btn sm ghost" id="pDel" style="color:var(--red)">Remove</button><button class="btn sm primary" id="pSave">Save</button></div>`;
   const a = anchor.getBoundingClientRect(), W = 280;
   let left = Math.min(a.left - 8, innerWidth - W - 12), top = a.bottom + 8;
@@ -639,6 +648,7 @@ $("#runBtn").onclick = async () => {
   } catch (e) { toast(e.message); }
   btn.disabled = false; btn.textContent = "Run Relay"; refresh();
 };
+$("#refreshUsage").onclick = () => act("/api/refresh", {}, DEMO ? "Demo: usage is simulated" : "Usage refreshed");
 $("#simBtn").onclick = () => act("/api/simulate", {}).then(d => d && (toast(`Limited ${d.limited}. Watch the failover, then auto-return.`, 3600), refresh()));
 
 /* ---------- add rung modal ---------- */

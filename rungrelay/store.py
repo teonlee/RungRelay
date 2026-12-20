@@ -40,6 +40,11 @@ def check_config(config):
         raise ValueError("Expected a rungs array")
     if config.get("mode", "priority") not in MODES:
         raise ValueError("mode must be one of " + ", ".join(MODES))
+    if not isinstance(config.get("claude_usage", True), bool):
+        raise ValueError("claude_usage must be true or false")
+    ttl = config.get("claude_usage_ttl", 300)
+    if isinstance(ttl, bool) or not isinstance(ttl, (int, float)) or not 0 < ttl <= 86400:
+        raise ValueError("claude_usage_ttl must be seconds (minimum effective value 300)")
     names = {"all"}
     for r in config["rungs"]:
         if (not isinstance(r, dict) or not isinstance(r.get("name"), str)

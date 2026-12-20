@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rungrelay"
-version = "0.2.0"
+version = "0.2.1"
 description = "Local AI quota relay: priority, round-robin and balanced failover across your subscriptions, with a web console and macOS menu bar"
 requires-python = ">=3.10"
 license = "Apache-2.0"

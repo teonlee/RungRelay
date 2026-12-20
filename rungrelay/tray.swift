@@ -2,7 +2,7 @@
 // Compiled at runtime by `rungrelay tray` with the system swiftc.
 // It reads live state from the local RungRelay console API (127.0.0.1 only):
 //   RUNGRELAY_URL   e.g. http://127.0.0.1:8787/
-//   RUNGRELAY_TOKEN per-process token for the mode switcher (POST /api/mode)
+//   RUNGRELAY_TOKEN per-process token for POST /api/mode and /api/refresh
 //
 // Approved look:
 //   normal:   brand-coloured number + same-colour lowercase subscript badge, nothing else
@@ -169,6 +169,9 @@ final class Relay: NSObject, NSMenuDelegate {
             menu.addItem(mi)
         }
         menu.addItem(.separator())
+        let refresh = NSMenuItem(title: "Refresh Usage", action: #selector(refreshUsage), keyEquivalent: "r")
+        refresh.target = self
+        menu.addItem(refresh)
         let open = NSMenuItem(title: "Open Console", action: #selector(openConsole), keyEquivalent: "o")
         open.target = self
         menu.addItem(open)
@@ -194,21 +197,28 @@ final class Relay: NSObject, NSMenuDelegate {
             }
         }
         if let credit = usage["credit"] as? Double { parts.append(String(format: "balance %.2f", credit)) }
+        let note = (r["usage_note"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         if parts.isEmpty {
             let calls = r["calls_5h"] as? Int ?? 0
             return (r["type"] as? String == "ollama" ? "local \u{00B7} no quota" : "5h/7d usage unavailable")
-                + " \u{00B7} \(calls) calls in 5h"
+                + (note.map { " (\($0))" } ?? "") + " \u{00B7} \(calls) calls in 5h"
         }
-        return parts.joined(separator: "  \u{00B7}  ")
+        return parts.joined(separator: "  \u{00B7}  ") + (note.map { "  \u{00B7}  " + $0 } ?? "")
     }
 
     @objc func setMode(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String else { return }
-        var req = URLRequest(url: baseURL.appendingPathComponent("api/mode"))
+        post("api/mode", ["mode": key])
+    }
+
+    @objc func refreshUsage() { post("api/refresh", [:]) }
+
+    func post(_ path: String, _ body: [String: Any]) {
+        var req = URLRequest(url: baseURL.appendingPathComponent(path))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.setValue(token, forHTTPHeaderField: "X-RungRelay-Token")
-        req.httpBody = try? JSONSerialization.data(withJSONObject: ["mode": key])
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
         URLSession.shared.dataTask(with: req) { _, _, _ in
             DispatchQueue.main.async { self.poll() }
         }.resume()

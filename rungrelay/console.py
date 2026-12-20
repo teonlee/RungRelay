@@ -21,7 +21,7 @@ import threading
 import time
 import webbrowser
 
-from . import __version__, accounts
+from . import __version__, accounts, claude_usage
 from .menubar import items as tray_items, plain as tray_plain
 from .providers import CLI, Limited, answer, checks
 from .relay import attempt, plan
@@ -52,6 +52,9 @@ class Backend:
         self.config_path = Path(config_path).expanduser()
         self.lock = threading.RLock()
         self.events = Events()
+        self.live = (True, claude_usage.DEFAULT_TTL)
+        self.force = False
+        self.info = {}
 
     # -- data sources (overridden by DemoBackend) -------------------------
     def config(self):
@@ -72,7 +75,22 @@ class Backend:
         return checks(r)
 
     def usage(self, r):
+        if r["type"] == "claude-cli":
+            if not r.get("enabled", True):
+                return None
+            live, ttl = self.live
+            result = accounts.live_usage(r, None, live, ttl, self.force)
+            self.info[r["name"]] = result
+            return result["usage"] if result else None
         return accounts.usage(r)
+
+    def usage_info(self, r):
+        """Credential-free note / retry time for the last live usage lookup."""
+        info = self.info.get(r["name"]) if r["type"] == "claude-cli" else None
+        if not info:
+            return dict(usage_note=None, usage_retry_at=None, usage_fetched_at=None)
+        return dict(usage_note=info["note"], usage_retry_at=info["retry_at"],
+                    usage_fetched_at=info["fetched_at"])
 
     def account(self, r):
         mail, source = accounts.email(r)
@@ -83,7 +101,9 @@ class Backend:
         return answer(r, prompt)
 
     def usage_source(self, r, usage):
-        return "codex session log" if usage else None
+        if not usage:
+            return None
+        return "anthropic usage api" if r["type"] == "claude-cli" else "codex session log"
 
     def tick(self, state, now):
         """Hook for the demo to advance its simulation."""
@@ -93,6 +113,7 @@ class Backend:
         with self.lock:
             now = time.time()
             config, state = self.config(), self.state()
+            self.live = claude_usage.settings(config)
             self.tick(state, now)
             mode = config.get("mode", "priority")
             rungs = config["rungs"]
@@ -112,6 +133,7 @@ class Backend:
                             calls_7d=calls_since(entry, now - 7 * 86400),
                             last_used=entry.get("last_used"),
                             cli=r["type"] in CLI)
+                item.update(self.usage_info(r))
                 item.update(self.account(r))
                 out.append(item)
             ranks = {r["name"]: i + 1 for i, r in enumerate(rungs)}
@@ -124,6 +146,15 @@ class Backend:
             status["tray"] = segs
             status["tray_text"] = tray_plain(segs)
             return status
+
+    def refresh(self):
+        """Manual Refresh: bypass the cache TTL (429 backoff still applies)."""
+        with self.lock:
+            self.force = True
+            try:
+                return self.status()
+            finally:
+                self.force = False
 
     def public_config(self):
         with self.lock:
@@ -231,6 +262,7 @@ class Backend:
         with self.lock:
             config, state = self.config(), self.state()
             mode = config.get("mode", "priority")
+            self.live = claude_usage.settings(config)
             rows, route = plan(config["rungs"], state, mode, time.time(), self.checks, self.usage)
             ranks = {r["name"]: i + 1 for i, r in enumerate(config["rungs"])}
         start = time.time()
@@ -297,6 +329,7 @@ class DemoBackend(Backend):
     def __init__(self):
         self.lock = threading.RLock()
         self.events = Events(persist=False)
+        self.live, self.force, self.info = (False, claude_usage.DEFAULT_TTL), False, {}
         now = time.time()
         self._config = {"mode": "priority", "rungs": [dict(r) for r in DEMO_RUNGS]}
         h5, d7 = 5 * 3600, 7 * 86400
@@ -343,6 +376,10 @@ class DemoBackend(Backend):
 
     def usage_source(self, r, usage):
         return "simulated" if usage else None
+
+    def usage_info(self, r):
+        return dict(usage_note=None, usage_retry_at=None,
+                    usage_fetched_at=time.time() if r["name"] in self._usage else None)
 
     def account(self, r):
         cli = r["type"] in CLI
@@ -512,6 +549,8 @@ def make_handler(backend, token, nonce):
                     return self._send(200, backend.simulate())
                 elif path == "/api/doctor":
                     return self._send(200, {"checks": backend.doctor()})
+                elif path == "/api/refresh":
+                    return self._send(200, backend.refresh())
                 else:
                     raise ApiError(404, "not found")
                 return self._send(200, backend.status())
