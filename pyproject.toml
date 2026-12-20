@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rungrelay"
-version = "0.1.0"
-description = "Ordered AI quota failover with automatic recovery"
+version = "0.2.0"
+description = "Local AI quota relay: priority, round-robin and balanced failover across your subscriptions, with a web console and macOS menu bar"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 readme = "README.md"
@@ -18,4 +18,4 @@ rungrelay = "rungrelay.__main__:main"
 packages = ["rungrelay"]
 
 [tool.setuptools.package-data]
-rungrelay = ["config.example.json"]
+rungrelay = ["config.example.json", "tray.swift", "static/console.html"]
